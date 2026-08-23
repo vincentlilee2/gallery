@@ -49,9 +49,11 @@ npm run dev
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `GALLERY_DIR` | `~/Pictures/vincent` | 照片根目录（绑定后所有操作真实作用于该目录） |
+| `GALLERY_DIR` | `~/Pictures/vincent` | 照片根目录（绑定后所有操作真实作用于该目录；**CLIP 语义搜索服务也读取此变量**） |
 | `GALLERY_PORT` | `18910` | 后端端口 |
 | `CLIP_PORT` | `18912` | CLIP 语义搜索服务端口（见下） |
+
+> 不设置 `GALLERY_DIR` 时默认绑定 `~/Pictures/vincent`（首次启动自动创建空目录）。目录不存在时会自动创建，无需手动 mkdir。
 
 ```bash
 # macOS / Linux

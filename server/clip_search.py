@@ -12,7 +12,7 @@ import torch.nn.functional as F
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clip_translate import translate_query
 
-BASE = os.path.expanduser('~/Pictures/vincent')
+BASE = os.environ.get('GALLERY_DIR') or os.path.expanduser('~/Pictures/vincent')
 # 实测结论：英文模型 ViT-B-32 + 中文翻译表 效果最佳（狗→dog 排名第1）
 # xlm 多语言模型中文对齐弱（狗 仅排21），弃用
 MODEL_NAME = os.environ.get('CLIP_MODEL', 'ViT-B-32')

@@ -19,6 +19,7 @@ app.use(express.json());
 // ─── 绑定目录配置 ───
 const BIND_DIR = process.env.GALLERY_DIR || path.join(os.homedir(), 'Pictures', 'vincent');
 const PORT = process.env.GALLERY_PORT || 18910;
+fs.mkdirSync(BIND_DIR, { recursive: true });  // 绑定目录不存在则自动创建（README 承诺的行为）
 
 // 图片/视频扩展名
 const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.heic', '.heif', '.bmp', '.tiff', '.tif', '.nef']);

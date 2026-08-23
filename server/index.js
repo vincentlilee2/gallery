@@ -11,6 +11,14 @@ import path from 'path';
 import os from 'os';
 import { spawn } from 'child_process';
 import { createHash } from 'crypto';
+import sharp from 'sharp';
+import ffmpegStatic from 'ffmpeg-static';
+
+// ffmpeg 解析：优先 ffmpeg-static 自带二进制，否则用系统 PATH 的 ffmpeg（跨平台，含 Windows）
+let ffmpegBin = 'ffmpeg';
+try {
+  if (ffmpegStatic && fs.existsSync(ffmpegStatic)) ffmpegBin = ffmpegStatic;
+} catch (_) {}
 
 const app = express();
 app.use(cors());
@@ -208,25 +216,28 @@ app.get('/api/thumb', (req, res) => {
 
     const gen = () => {
       if (isImage) {
-        // sips -Z 最长边缩到 size，-s format jpeg 转 JPG（异步，10s 超时）
-        runCmd('sips', ['-Z', String(size), '-s', 'format', 'jpeg', '-s', 'formatOptions', '80', abs, '--out', tmpOut], 10000, (err) => finish(!err));
+        const isRaw = /\.(nef|cr2|arw|dng|orf|rw2|pef|srw)$/i.test(abs);
+        const isHeic = /\.(heic|heif)$/i.test(abs);
+        // macOS：HEIC/HEIF/RAW 走 sips（实测可靠——sharp 内置 libheif 对 iPhone HEIC 解码失败 bad seek）
+        // 非 macOS：HEIC 走 sharp 尝试（部分文件可能失败 → 404 前端隐藏）；RAW 无法解码 → 404
+        if (process.platform === 'darwin' && (isRaw || isHeic)) {
+          runCmd('sips', ['-Z', String(size), '-s', 'format', 'jpeg', '-s', 'formatOptions', '80', abs, '--out', tmpOut], 10000, (err) => finish(!err));
+          return;
+        }
+        if (isRaw) { finish(false); return; }
+        // sharp 跨平台：JPG/PNG/WebP/GIF/TIFF/HEIC(非macOS) → JPG（进程内异步，不阻塞事件循环）
+        sharp(abs, { failOn: 'none', unlimited: true })
+          .rotate() // 应用 EXIF 方向（同 sips 行为）
+          .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
+          .jpeg({ quality: 80 })
+          .toFile(tmpOut)
+          .then(() => finish(true))
+          .catch(() => finish(false));
         return;
       }
       if (isVideo) {
-        // qlmanage 生成视频封面（异步，8s 超时，进程组 kill 防孙进程残留）
-        const qlOut = path.join(CACHE_DIR, `ql-${hash}`);
-        try { fs.mkdirSync(qlOut, { recursive: true }); } catch (_) {}
-        runCmd('qlmanage', ['-t', '-s', String(size), '-o', qlOut, abs], 8000, (err) => {
-          if (err) { try { fs.rmSync(qlOut, { recursive: true, force: true }); } catch (_) {} return finish(false); }
-          let png = null;
-          try { png = fs.readdirSync(qlOut).find(f => f.endsWith('.png')); } catch (_) {}
-          if (!png) { try { fs.rmSync(qlOut, { recursive: true, force: true }); } catch (_) {} return finish(false); }
-          // png → jpg（异步）
-          runCmd('sips', ['-s', 'format', 'jpeg', path.join(qlOut, png), '--out', tmpOut], 10000, (err2) => {
-            try { fs.rmSync(qlOut, { recursive: true, force: true }); } catch (_) {}
-            finish(!err2);
-          });
-        });
+        // ffmpeg 提取首帧作封面（跨平台；ffmpeg-static 或系统 ffmpeg，均不可用 → 404）
+        runCmd(ffmpegBin, ['-y', '-ss', '0.1', '-i', abs, '-frames:v', '1', '-vf', `scale=${size}:-2`, tmpOut], 15000, (err) => finish(!err));
         return;
       }
       finish(false);

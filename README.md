@@ -18,9 +18,11 @@
 
 | 系统 | 支持 | 说明 |
 |---|---|---|
-| **macOS** | ✅ 完整支持 | 缩略图依赖系统自带 `sips`（图片）/ `qlmanage`（视频封面） |
-| **Linux** | ⚠️ 部分支持 | 无 sips/qlmanage → 图片/视频缩略图不可用（浏览文件列表可用）；CLIP 走 CPU 模式 |
-| **Windows** | ❌ 不支持 | 缩略图依赖 macOS 专有工具，无替代方案 |
+| **macOS** | ✅ 完整支持 | HEIC/HEIF/RAW 缩略图走系统 `sips`（实测最可靠） |
+| **Linux** | ✅ 支持（常见格式） | JPG/PNG/WebP 等缩略图走 sharp（npm 预编译）；HEIC 尝试解码（部分 iPhone HEIC 可能失败）；RAW 不支持 |
+| **Windows** | ✅ 支持（常见格式） | 同 Linux：JPG/PNG/WebP 等缩略图正常，HEIC 尽力，RAW 不支持 |
+
+> 缩略图引擎：**sharp**（跨平台 npm 库，自动带平台二进制）+ **sips**（仅 macOS 处理 HEIC/RAW）+ **ffmpeg**（视频封面）。视频封面优先用 ffmpeg-static 自带二进制，否则用系统 PATH 的 ffmpeg（需自行安装：`brew install ffmpeg` / Windows 官网安装包）。
 
 其他依赖：
 
@@ -84,13 +86,13 @@ npm run dev
 - 后端：Node.js + Express（流式文件 + HTTP Range 视频拖放）
 - 前端：React + Vite
 - 语义搜索：Python + OpenCLIP（ViT-B-32 / laion2b）
-- 缩略图：macOS `sips` / `qlmanage`（零额外依赖），缓存于 `~/.gallery-cache/`
+- 缩略图：**sharp**（跨平台 npm 库）+ **sips**（仅 macOS 处理 HEIC/RAW）+ **ffmpeg**（视频封面），缓存于 `~/.gallery-cache/`
 
 ## 常见问题
 
 | 问题 | 解决 |
 |---|---|
-| 缩略图空白 / 404 | 需要 macOS（`sips`/`qlmanage` 是 macOS 系统自带） |
+| 缩略图空白 / 404 | HEIC/RAW 在非 macOS 上可能无法解码（sharp/libheif 限制）；视频封面需 ffmpeg（`ffmpeg-static` 二进制未下载时请安装系统 ffmpeg） |
 | 前端打开是空白页 | Node 版本 < 18 → 升级 Node |
 | 端口被占用 | 设 `GALLERY_PORT=18911 npm run dev` |
 | 视频无法拖动进度条 | 换 Safari（HEVC/MOV 支持最好），或确认后端 18910 正常 |
